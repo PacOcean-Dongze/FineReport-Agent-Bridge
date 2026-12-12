@@ -1,0 +1,9 @@
+{
+  "reportlets": "D:/FineReport_11.0/webapps/webroot/WEB-INF/reportlets",
+  "preview": "http://127.0.0.1:8075/webroot/decision/view/report",
+  "connections": {
+    "SalesMySQL": "mysql",
+    "SalesMSSQL": "sqlserver",
+    "SalesOracle": "oracle"
+  }
+}

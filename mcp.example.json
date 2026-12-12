@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "finereport_bridge": {
+      "command": "C:/Users/YourName/.finereport-agent-bridge/venv/Scripts/python.exe",
+      "args": [
+        "-X",
+        "utf8",
+        "C:/Users/YourName/.finereport-agent-bridge/report.py"
+      ]
+    }
+  }
+}

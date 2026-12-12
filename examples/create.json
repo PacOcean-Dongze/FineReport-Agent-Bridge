@@ -1,0 +1,13 @@
+{
+  "name": "区域销售演示",
+  "title": "各区销售额（元）",
+  "connection": "SalesMySQL",
+  "sql": "SELECT 'East' AS area, 120 AS revenue UNION ALL SELECT 'West', 80",
+  "columns": {
+    "area": "区域",
+    "revenue": "销售额（元）"
+  },
+  "chart": "column",
+  "category": "area",
+  "value": "revenue"
+}
