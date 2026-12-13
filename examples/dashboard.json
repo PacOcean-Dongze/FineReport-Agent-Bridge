@@ -1,0 +1,110 @@
+{
+  "name": "门店销售看板",
+  "title": "门店销售分析",
+  "connection": "SalesMySQL",
+  "sql": "SELECT order_date, store_name, store_code, region_name, order_cnt, net_sales FROM v_daily_store_sales",
+  "filters": [
+    {
+      "name": "store_code",
+      "kind": "multi",
+      "label": "门店 · 搜索并多选",
+      "field": "store_code",
+      "options_sql": "SELECT DISTINCT store_code AS opt_key, store_name AS opt_label FROM v_daily_store_sales WHERE store_code IS NOT NULL ORDER BY opt_label"
+    },
+    {
+      "name": "region_name",
+      "kind": "multi",
+      "label": "区域 · 多选",
+      "field": "region_name",
+      "options_sql": "SELECT DISTINCT region_name AS opt_key, region_name AS opt_label FROM v_daily_store_sales WHERE region_name IS NOT NULL ORDER BY opt_label"
+    },
+    {
+      "name": "date_begin",
+      "kind": "date",
+      "label": "开始日期",
+      "op": "from",
+      "field": "order_date",
+      "default": "2025-12-01"
+    },
+    {
+      "name": "date_end",
+      "kind": "date",
+      "label": "结束日期",
+      "op": "through",
+      "field": "order_date",
+      "default": "2025-12-31"
+    }
+  ],
+  "metrics": [
+    {
+      "label": "净销售额（元）",
+      "field": "net_sales",
+      "format": "money"
+    },
+    {
+      "label": "订单量（单）",
+      "field": "order_cnt",
+      "format": "integer"
+    },
+    {
+      "label": "客单价（元）",
+      "agg": "ratio",
+      "numerator": 1,
+      "denominator": 2,
+      "format": "money"
+    }
+  ],
+  "charts": [
+    {
+      "kind": "line",
+      "title": "每日净销售额（元）",
+      "category": "order_date",
+      "value": "net_sales",
+      "label": "净销售额"
+    },
+    {
+      "kind": "bar",
+      "title": "门店净销售额对比（元）",
+      "category": "store_name",
+      "value": "net_sales",
+      "label": "净销售额",
+      "height": 700
+    }
+  ],
+  "detail_title": "经营明细 · 按门店汇总",
+  "columns": [
+    {
+      "label": "门店名称",
+      "field": "store_name"
+    },
+    {
+      "label": "区域",
+      "field": "region_name"
+    },
+    {
+      "label": "订单量（单）",
+      "field": "order_cnt",
+      "agg": "sum",
+      "format": "integer"
+    },
+    {
+      "label": "有单天数",
+      "field": "order_date",
+      "agg": "count",
+      "format": "integer"
+    },
+    {
+      "label": "净销售额（元）",
+      "field": "net_sales",
+      "agg": "sum",
+      "format": "money"
+    },
+    {
+      "label": "客单价（元）",
+      "agg": "ratio",
+      "numerator": 5,
+      "denominator": 3,
+      "format": "money"
+    }
+  ]
+}

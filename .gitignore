@@ -10,3 +10,8 @@ venv/
 config.json
 mcp.json
 *.zip
+*.bin
+screenshots/
+.ruff_cache/
+*.db
+*.log

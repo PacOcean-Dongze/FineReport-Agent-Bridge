@@ -37,9 +37,20 @@ if not exist "%PY%" (
 set "STAGE=Python dependencies"
 echo [2/4] %STAGE%
 "%PY%" -m pip install -q --disable-pip-version-check --only-binary=:all: -r requirements.txt || goto fail
+if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" goto preview
+if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" goto preview
+if exist "%LocalAppData%\Microsoft\Edge\Application\msedge.exe" goto preview
+echo Optional browser checks: run preview-setup.cmd if needed.
+goto tests
+:preview
+echo Installing optional preview support for local Edge...
+"%PY%" -m pip install -q --disable-pip-version-check --only-binary=:all: -r requirements-preview.txt
+if errorlevel 1 echo Optional preview support unavailable. Retry via preview-setup.cmd.
+:tests
 set "STAGE=MCP self-test"
 echo [3/4] %STAGE%
 "%PY%" -X utf8 test_fr.py || goto fail
+"%PY%" -X utf8 test_studio.py || goto fail
 set "STAGE=Agent setup"
 echo [4/4] %STAGE%
 "%PY%" -X utf8 setup_fr.py "%TARGET%" || goto fail
