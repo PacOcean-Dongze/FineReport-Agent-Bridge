@@ -4,6 +4,27 @@
 
 **[下载 Windows ZIP](https://github.com/PacOcean-Dongze/FineReport-Agent-Bridge/archive/refs/heads/main.zip)** · [Skill](skills/finereport-agent/SKILL.md) · [MCP JSON](mcp.example.json) · [工程配置示例](config.example.json) · [首次试跑参数](examples/create.json)
 
+## 直接让智能体切库制表
+
+> 使用 finereport_bridge 查看已登记的连接。用 biz_report 对应的 MySQL 连接切换到 world，检查 SELECT Name, Population FROM city ORDER BY Population DESC LIMIT 10，制作城市人口柱形图。告诉我实际 SQL 和预览链接。
+
+只要帆软的 JDBC 账号能读取同一 MySQL 服务器的 world，就无需运行 configure.cmd。业务库权限由帆软账号决定。DBeaver 成功不代表帆软已获授权。
+
+| 工具 | 示例参数 | 结果 |
+|---|---|---|
+| list_databases | `{}` | 列出本机登记的 JDBC 名称和方言。需要在线库清单时另用 dbeaver_bridge 的同名工具 |
+| switch_database | `{"connection":"biz_report","database":"world"}` | 返回 biz_report/world，保留原 JDBC 名称 |
+| current_database | `{}` | 查看本进程的报表目标，重启清空 |
+| test_connection | `{"connection":"biz_report","database":"world","table":"city"}` | 生成连接验证 CPT 并检查本机预览地址。需打开预览看到 1，才能确认 JDBC 查询执行成功 |
+| add_connection | `{"connection":"Warehouse","dialect":"sqlserver"}` | 登记已在设计器建立的连接，不会创建 JDBC 账号 |
+| sync_connections | `{"viewlet":"AgentReports/示例.cpt"}` | 刷新本机列表，发现指定可信模板的 JDBC 引用。另传 register 和 dialect 可登记其中一个名称 |
+
+后续 fr_check_sql、fr_create、fr_revise 的 connection 使用返回的完整目标，例如 `biz_report/world`。也可用 @current，但多对话共享进程时应使用完整目标。MySQL 普通查询会把 FROM city 改为 FROM `world`.city，遇到其他库的表引用会拒绝。先审阅 fr_check_sql 返回的 SQL。切回原连接仅传 connection 为 biz_report。旧报表不会自动改库。选择目标不授予数据库权限。
+
+其他数据库类型请切换已登记的 JDBC 名称。新服务器先到设计器建立并测试连接，再调用 add_connection 或运行 configure.cmd。同步只处理本机登记和模板引用，不从其他应用导入密码。
+
+已有用户请下载新版，完整解压并重新运行对应客户端的 setup.cmd，然后重启客户端。单纯切库无需重装。
+
 ## 只选你正在使用的客户端
 
 下载后右键选择“全部解压”。每份指南都能独立完成安装。请保留整个目录，双击下面对应的一个文件即可。根目录的 `setup.cmd` 是同一套安装程序的选择菜单，无需重复运行。
@@ -55,7 +76,7 @@
 
 ## 排障与维护
 
-- 双击 `check.cmd` 查看 MCP 握手、7 个工具和当前工程。修改连接、端口或工程请用 `configure.cmd`，更换工程后要重新登记连接。
+- 双击 `check.cmd` 查看 MCP 握手、13 个工具和当前工程。修改连接、端口或工程请用 `configure.cmd`，更换工程后要重新登记连接。
 - 出现找不到路径时，确认已完整解压，检查安装窗口所示阶段。若 WinGet 不可用，安装 Python 3.13 x64 后再运行。运行环境位于 `%USERPROFILE%\.finereport-agent-bridge`，避开 Microsoft Store Python 可能重定向的 LocalAppData。
 - 图表依赖工程自带的中文示例目录 `reportlets/doc/Chart`。若 fr_status 缺少所需类型，请恢复对应版本的官方示例或选 table。仓库不分发帆软模板。
 - 预览跳转登录时请在本机浏览器登录，或从设计器直接预览。若连接报错，请检查当前工程、驱动和连接名。

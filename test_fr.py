@@ -26,6 +26,21 @@ with tempfile.TemporaryDirectory() as d:
         try:r.inside(path)
         except ValueError:continue
         raise AssertionError(path)
+    assert r.current_database()["connection"] is None
+    r.switch_database("mysql","world")
+    info=r.fr_check_sql("@current","WITH t AS (SELECT Name FROM city) SELECT Name FROM t")
+    assert "`world`.city" in info["sql"] and "FROM t" in info["sql"]
+    for wrong in ("SELECT Name FROM other.city","SELECT Name FROM other.db.city"):
+        try:r.fr_check_sql("@current",wrong)
+        except ValueError:continue
+        raise AssertionError(wrong)
+    assert r.current_database()["connection"]=="mysql/world"
+    assert r.add_connection("existing","mysql")["verified"] is False
+    data=r.fr_create("城市","城市","@current","SELECT Name FROM city",{"Name":"城市"})
+    assert r.sync_connections(data["viewlet"])["references"]==["mysql"]
+    assert "`world`.city" in Path(data["file"]).read_text("utf8")
+    r.fr_preview=lambda viewlet: {"render_verified":False}
+    assert r.test_connection("mysql","world","city")["verified"] is False
     for client,path in setup.CLIENTS.copy().items():
         config=base/client/path.name
         setup.CLIENTS[client]=config

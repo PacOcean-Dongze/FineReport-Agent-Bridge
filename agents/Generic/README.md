@@ -30,6 +30,6 @@
 
 > 请实际调用 finereport_bridge 的 fr_status，列出可用连接和图表。使用我指定的连接执行制表流程，用 SELECT 1 AS demo_value 做一张名为“连接测试”的纯表，列标题为测试值。检查生成的 CPT 并返回预览链接。
 
-Oracle 改用 `SELECT 1 AS "demo_value" FROM dual`。在设计器刷新 AgentReports 打开新模板，预览应显示 1。若出现登录页，请在本机登录。若工具列表为空，先双击根目录 `check.cmd`，确认出现 fr_status 等 7 个工具，再检查客户端是否启用服务并重启。
+Oracle 改用 `SELECT 1 AS "demo_value" FROM dual`。在设计器刷新 AgentReports 打开新模板，预览应显示 1。若出现登录页，请在本机登录。若工具列表为空，先双击根目录 `check.cmd`，确认出现 fr_status 等 13 个工具，再检查客户端是否启用服务并重启。
 
 [返回首页，查看图表范例和排障步骤](../../README.md)

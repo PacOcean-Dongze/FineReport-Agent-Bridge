@@ -73,7 +73,7 @@ def save(doc,name,ext=".cpt"):
     for el in xml.getElementsByTagName("*"):
         for node in list(el.childNodes):
             if node.nodeType==node.TEXT_NODE and node.data.strip():
-                el.replaceChild(xml.createCDATASection(node.data),node)
+                el.replaceChild(xml.createCDATASection(node.data.strip('\n\r')),node)
     raw=xml.toxml(encoding="UTF-8")
     ET.fromstring(raw)
     for i in range(1,10000):
@@ -153,14 +153,14 @@ def fr_inspect(viewlet:str)->dict:
 @app.tool()
 def fr_check_sql(connection:str,sql:str)->dict:
     """Parse a SELECT in the registered dialect. No database execution."""
-    _,fields=validate(connection,sql)
-    return {"dialect":settings()["connections"][connection],"output_names":fields,"executed":False}
+    jdbc,stmt,fields=prepare(connection,sql)
+    return {"jdbc":jdbc,"sql":stmt,"dialect":settings()["connections"][jdbc],"output_names":fields,"executed":False}
 
 @app.tool()
 def fr_create(name:str,title:str,connection:str,sql:str,columns:dict[str,str],chart:str="table",category:str="",value:str="")->dict:
     """Create versioned native CPT. columns maps explicit SQL aliases to labels. chart: table, column, bar, line or pie. Pre-aggregate one row per category."""
     title=clean(title)
-    sql,fields=validate(connection,sql)
+    connection,sql,fields=prepare(connection,sql)
     if not 1<=len(columns)<=24 or len(set(k.casefold() for k in columns))!=len(columns):
         raise ValueError("Provide 1–24 unique columns")
     for field,label in columns.items():
@@ -218,7 +218,7 @@ def fr_revise(viewlet:str,name:str,labels:dict[str,str],dataset:str="",connectio
         datasets=[x for x in doc.findall(".//TableDataMap/TableData") if x.get("name")==dataset]
         if len(datasets)!=1 or datasets[0].find("Connection/DatabaseName") is None or datasets[0].find("Query") is None:
             raise ValueError("Select one named JDBC dataset")
-        stmt,fields=validate(connection,sql)
+        connection,stmt,fields=prepare(connection,sql)
         for a in doc.findall(".//O[@t='DSColumn']/Attributes"):
             if a.get("dsName")==dataset and a.get("columnName") not in fields:raise ValueError("Missing bound column")
         datasets[0].find("Query").text=stmt
@@ -246,5 +246,107 @@ def fr_preview(viewlet:str,open_browser:bool=False)->dict:
     except OSError:
         result["offline"]=True
     return result
+
+
+def save_config(raw,cfg):
+    import tempfile,os
+    with tempfile.NamedTemporaryFile(dir=CONFIG.parent,delete=False) as f:
+        f.write(json.dumps(cfg,ensure_ascii=False,indent=2).encode("utf8"))
+    try:
+        if CONFIG.read_bytes()!=raw:
+            raise ValueError("Configuration changed. Retry.")
+        os.replace(f.name,CONFIG)
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+
+_current=None
+
+def target_info(connection,database=""):
+    if connection=="@current":
+        if not _current:raise ValueError("Select a connection first")
+        connection=_current
+    registered=settings()["connections"]
+    if connection not in registered:
+        connection,sep,db=connection.partition("/")
+        if not sep or database or not db:raise ValueError("Unknown target")
+        database=db
+    kind=registered.get(connection)
+    if kind not in dialects:raise ValueError("Register the JDBC alias first")
+    if database and (kind!="mysql" or "/" in connection or not re.fullmatch(r"[\w-]{1,64}",database)):
+        raise ValueError("Use a separate named FineReport connection for this database")
+    target=connection+("/"+database if database else "")
+    if database and target in registered:raise ValueError("Conflicting name")
+    return dict(connection=target,jdbc=connection,dialect=kind,database=database or None,verified=False)
+
+def prepare(connection,sql):
+    from sqlglot.optimizer.scope import traverse_scope
+    info=target_info(connection)
+    stmt,fields=validate(info["jdbc"],sql)
+    db=info["database"]
+    if db:
+        tree=sqlglot.parse_one(stmt,read="mysql")
+        for scope in traverse_scope(tree):
+            for _,source in scope.selected_sources.values():
+                if isinstance(source,exp.Table):
+                    if source.catalog or source.db and source.db!=db or not isinstance(source.this,exp.Identifier):
+                        raise ValueError("Table outside the selected database")
+                    source.set("db",exp.to_identifier(db,quoted=True))
+        stmt,fields=validate(info["jdbc"],tree.sql(dialect="mysql",unsupported_level=sqlglot.ErrorLevel.RAISE))
+    return info["jdbc"],stmt,fields
+
+@app.tool()
+def list_databases()->dict:
+    """Registered JDBC names only. For live inventory call dbeaver_bridge.list_databases separately."""
+    return {"connections":settings()["connections"],"source":"registered JDBC names","verified":False}
+
+@app.tool()
+def switch_database(connection:str,database:str="")->dict:
+    """Select a JDBC alias and optionally a MySQL database. Pass returned connection to fr_create."""
+    global _current
+    info=target_info(connection,database)
+    _current=info["connection"]
+    return info
+
+@app.tool()
+def current_database()->dict:
+    """Return this process's selection, not an active JDBC session."""
+    return target_info(_current) if _current else {"connection":None}
+
+@app.tool()
+def add_connection(connection:str,dialect:str)->dict:
+    """Register an existing Designer JDBC name and SQL dialect locally. No credentials."""
+    raw=CONFIG.read_bytes()
+    cfg=json.loads(raw)
+    if clean(connection)!=connection or "/" in connection or connection=="@current" or dialect not in dialects:
+        raise ValueError("Invalid alias or dialect")
+    if connection in cfg["connections"]:
+        raise ValueError("Name exists. Use configure.cmd for replacements")
+    cfg["connections"][connection]=dialect
+    save_config(raw,cfg)
+    return target_info(connection)
+
+@app.tool()
+def sync_connections(viewlet:str="",dialect:str="",register:str="")->dict:
+    """Reload settings and discover JDBC references in one trusted template. Only register an explicitly named reference."""
+    found=[]
+    if viewlet:
+        found=sorted({n.text.strip() for n in parse(inside(viewlet)).findall(".//Connection/DatabaseName") if n.text and n.text.strip()})
+    if register:
+        if register not in found:raise ValueError("No such JDBC reference in template")
+        add_connection(register,dialect)
+    return dict(list_databases(),references=found)
+
+@app.tool()
+def test_connection(connection:str,database:str="",table:str="")->dict:
+    """Write a small JDBC verification report and probe its local URL. Confirm the rendered value in FineReport."""
+    info=target_info(connection,database)
+    sql="SELECT 1 AS PROBE_OK"
+    if info["dialect"]=="oracle":sql+=" FROM dual"
+    if info["database"] or table:
+        if info["dialect"]!="mysql" or not re.fullmatch(r"[\w-]{1,64}",table):
+            raise ValueError("For cross-database checks supply a simple MySQL table name")
+        sql=f"SELECT 1 AS PROBE_OK FROM `{table}` WHERE 1=0 UNION ALL SELECT 1"
+    result=fr_create("连接验证","连接验证",info["connection"],sql,{"PROBE_OK":"连接正常时显示 1"})
+    return dict(info,report=result,preview=fr_preview(result["viewlet"]),expected=1)
 
 if __name__=="__main__":app.run()
